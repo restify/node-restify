@@ -303,6 +303,30 @@ describe('static resource plugin', function() {
     });
 
     // eslint-disable-next-line
+    it('static responds 403 instead of crashing for an unreadable file', function(done) {
+        if (process.getuid && process.getuid() === 0) {
+            // root can read anything
+            return done();
+        }
+
+        var tmpPath = path.join(process.cwd(), '.tmp', 'unreadable');
+        var file = path.join(tmpPath, 'secret.json');
+
+        mkdirp.sync(tmpPath);
+        fs.writeFileSync(file, '{"a": 1}');
+        fs.chmodSync(file, 0);
+        DIRS_TO_DELETE.push(tmpPath);
+
+        SERVER.get('/*', restify.plugins.serveStatic({ directory: tmpPath }));
+
+        return CLIENT.get('/secret.json', function(err) {
+            assert.ok(err);
+            assert.strictEqual(err.statusCode, 403);
+            done();
+        });
+    });
+
+    // eslint-disable-next-line
     it('GH-1382 static responds 404 for missing file with percent-codes', function(done) {
         var p = '/public/no-%22such-file.json';
         var tmpPath = path.join(process.cwd(), '.tmp');
